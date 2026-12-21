@@ -1,0 +1,466 @@
+name: Air conditioner
+# Atomi Tempestas smart mini split (heat + cool)
+# yamllint disable-line rule:line-length
+# Manual: https://cdn.shopify.com/s/files/1/0910/3858/1014/files/AT2239-AT2240-Smart-AC-Heater-12BTU-Operation-User-Guide.pdf
+products:
+  - id: alftrlfwpxo2uu1s
+    manufacturer: Atomi
+    model: Tempestas
+entities:
+  - entity: climate
+    translation_only_key: aircon_extra
+    dps:
+      - id: 1
+        name: hvac_mode
+        type: boolean
+        mapping:
+          - dps_val: false
+            value: "off"
+          - dps_val: true
+            constraint: mode
+            conditions:
+              # Order follows the Mode button: "AUTO -> COOL-> DRY-> HEAT-> FAN"
+              #
+              # App: Auto has three choices (heat, fan, cool), which are the
+              # auto_hot / auto_wind / auto_cold.
+              #
+              # Setting auto from HA writes the first one (auto_cold);
+              # the "Auto mode" select picks the variant.
+              #
+              # DP1 only switches power: the unit comes back on in the last
+              # mode it was set to.
+              - dps_val: auto_cold
+                value: auto
+              - dps_val: auto_hot
+                value: auto
+              - dps_val: auto_wind
+                value: auto
+              - dps_val: cold
+                value: cool
+              - dps_val: wet
+                value: dry
+              - dps_val: hot
+                value: heat
+              - dps_val: wind
+                value: fan_only
+      # "Temperature can ONLY be set during Cool and Heat modes", the
+      # button "is invalid during CLEAN and FAN mode", and "The temperature
+      # cannot be adjusted during ECO mode".
+      - id: 2
+        name: temperature
+        type: integer
+        range:
+          min: 16
+          max: 32
+        mapping:
+          - constraint: temperature_unit
+            conditions:
+              - dps_val: f
+                value_redirect: temperature_f
+                range:
+                  min: 61
+                  max: 90
+      - id: 3
+        name: current_temperature
+        type: integer
+        mapping:
+          - constraint: temperature_unit
+            conditions:
+              - dps_val: f
+                value_redirect: current_temperature_f
+      # Left visible as an attribute so the AUTO variant (auto_cold /
+      # auto_hot / auto_wind) can be seen. No hvac_action: the device has no
+      # dp that reports whether it is actively heating or cooling.
+      - id: 4
+        name: mode
+        type: string
+      # True in the modes where the app offers Turbo: cool, heat and dry
+      # (not fan or auto). Used to show or hide the turbo fan speed.
+      - id: 4
+        name: turbo_available
+        type: string
+        hidden: true
+        mapping:
+          - dps_val: cold
+            value: true
+          - dps_val: hot
+            value: true
+          - dps_val: wet
+            value: true
+          - value: false
+      # "Cycle the fan speed between AUTO, LOW, MEDIUM, HIGH, and TURBO."
+      # The remote instead shows SPEED as "auto, low, med, high" with a
+      # separate TURBO button. There's no separate turbo dp:
+      # its fan speed "2" (强力) is TURBO, so it is a fan mode here.
+      #
+      # App: Turbo is offered only in cool, heat and dry, not fan (or auto).
+      #
+      # App: main fan speed list is Low, Medium and High; Auto defaults to low.
+      - id: 5
+        name: fan_mode
+        type: string
+        mapping:
+          - dps_val: "1"
+            value: auto
+          - dps_val: "3"
+            value: low
+          - dps_val: "4"
+            value: medium
+          - dps_val: "5"
+            value: high
+          # Capitalized so it shows as "Turbo" without needing a translation.
+          - dps_val: "2"
+            value: Turbo
+            available: turbo_available
+          # Same value again, never offered: keeps Turbo readable in modes
+          # where the entry above is unavailable.
+          - dps_val: "2"
+            value: Turbo
+            hidden: true
+      # "Press ECO button to toggle ECO mode On/Off." There is no "comfort" mode
+      # (the remote's off state is "STOP"), so off maps to HA's "none".
+      #
+      # Turning ECO on: "Disengaging Turbo mode", "Set temperature is overridden
+      # to 79°F (26°C) in Cooling mode or 68°F (20°C) in Heating mode", and
+      # "Fan speed reverts to the last user setting before Turbo activation."
+      - id: 8
+        name: preset_mode
+        type: boolean
+        mapping:
+          - dps_val: false
+            value: none
+          - dps_val: true
+            value: eco
+      - id: 19
+        name: temperature_unit
+        type: string
+        optional: true
+        mapping:
+          - dps_val: f
+            value: F
+          - value: C
+      - id: 23
+        name: current_temperature_f
+        type: integer
+        optional: true
+        hidden: true
+      - id: 24
+        name: temperature_f
+        type: integer
+        optional: true
+        hidden: true
+        range:
+          min: 61
+          max: 90
+      # Bit0 inverter, Bit1 heat pump, Bit2 wall-mounted, Bit3 electric
+      # aux heater, Bit4-7 reserved. Exposed as a read-only attribute.
+      - id: 108
+        name: model_report
+        type: bitfield
+        optional: true
+      # Louvers: "only available in the AUTO, COOL, HEAT, and FAN modes"
+      # (not DRY).
+      #
+      # Options: vertical, horizontal, or both
+      #
+      # Vertical swing: swings up and down (right SWING button on controller).
+      - id: 106
+        name: swing_mode
+        type: boolean
+        mapping:
+          - dps_val: false
+            value: "off"
+          - dps_val: true
+            value: "on"
+      # Horizontal swing: swings side to side (left SWING button on controller).
+      - id: 107
+        name: swing_horizontal_mode
+        type: boolean
+        mapping:
+          - dps_val: false
+            value: "off"
+          - dps_val: true
+            value: "on"
+      # DP102 "health" is marked reserved (预留) in the model and isn't
+      # in the manual. Kept only as a read-only attribute for device matching.
+      - id: 102
+        name: health
+        type: boolean
+        optional: true
+  # "AC enters low speed mode by default when it is set to sleep mode.
+  # Fan speed is adjustable." Sleep also cancels TURBO.
+  - entity: switch
+    translation_key: sleep
+    dps:
+      - id: 101
+        name: switch
+        type: boolean
+  # DISPLAY button: "Turn OFF/ON display".
+  - entity: light
+    translation_key: display
+    category: config
+    dps:
+      - id: 104
+        name: switch
+        type: boolean
+  # Tuya app "Wind" section: "Vertical oscillation" and "Horizontal
+  # oscillation" toggles. These use the same dps as the climate entity's
+  # swing_mode (106) and swing_horizontal_mode (107), exposed as switches so
+  # the names match the app.
+  - entity: switch
+    name: Vertical oscillation
+    dps:
+      - id: 106
+        name: switch
+        type: boolean
+        mapping:
+          - dps_val: false
+          - dps_val: true
+  - entity: switch
+    name: Horizontal oscillation
+    dps:
+      - id: 107
+        name: switch
+        type: boolean
+        mapping:
+          - dps_val: false
+          - dps_val: true
+  # QUIET button: "Keep silent (Only in cooling mode)".
+  # DP111 (静音): the panel's quiet function.
+  - entity: switch
+    name: Quiet
+    dps:
+      - id: 111
+        name: switch
+        type: boolean
+        optional: true
+  # Not modelled: child lock (p.6 "Turbo+Sleep = Child lock") only locks
+  # the IR remote and has no dp; the WiFi button has no dp either.
+  #
+  # App: Clean is only on when the unit is off. Not enforced here: the
+  # README reserves `available` for permanently missing features.
+  #
+  # A.CLEAN button: "Clean (while machine is OFF)".
+  # Manual states "Auto clean function can only be used when the power is OFF.
+  # Press "auto clean" to power ON." The cycle "only takes about six
+  # minutes to complete."
+  - entity: switch
+    translation_key: auto_clean
+    category: config
+    dps:
+      - id: 103
+        name: switch
+        type: boolean
+        optional: true
+  # App: "Display room temperature". "TA/TS (optional)": TS shows the
+  # set temperature, TA the room temperature. "only available when the unit
+  # is in AC mode". Model: false = set temperature, true = room.
+  - entity: switch
+    name: Display room temperature
+    category: config
+    dps:
+      - id: 112
+        name: switch
+        type: boolean
+        optional: true
+  # App: "Beep sound". Not mentioned in the manual.
+  - entity: switch
+    name: Beep sound
+    category: config
+    dps:
+      - id: 105
+        name: switch
+        type: boolean
+        optional: true
+  # "The °F setting must be changed with the remote and the Smart
+  # App. If changed only using the Smart App, the mini split will default
+  # to °C the next time the remote is used to change the temperature."
+  # On the remote it is TA/TS+Display. Changing it from HA has the
+  # same problem. Shown anyway because the app has it under Device
+  # settings; change it on the remote too.
+  - entity: select
+    translation_key: temperature_unit
+    category: config
+    dps:
+      - id: 19
+        name: option
+        type: string
+        optional: true
+        mapping:
+          - dps_val: c
+            value: celsius
+          - dps_val: f
+            value: fahrenheit
+  # App: Auto has three choices: heat, fan, cool. This select picks the
+  # variant (and switches the unit into Auto). Outside Auto it shows "Off".
+  # There is one "Off" entry per non-Auto mode, each available only while
+  # the unit is in that mode. So "Off" is offered only outside Auto, and
+  # choosing it rewrites the current mode, which changes nothing.
+  - entity: select
+    name: Auto mode
+    dps:
+      - id: 4
+        name: option
+        type: string
+        mapping:
+          - dps_val: cold
+            value: "Off"
+            available: in_cool
+          - dps_val: hot
+            value: "Off"
+            available: in_heat
+          - dps_val: wet
+            value: "Off"
+            available: in_dry
+          - dps_val: wind
+            value: "Off"
+            available: in_fan
+          - dps_val: auto_hot
+            value: Heat
+          - dps_val: auto_wind
+            value: Fan
+          - dps_val: auto_cold
+            value: Cool
+      - id: 4
+        name: in_cool
+        type: string
+        hidden: true
+        mapping:
+          - dps_val: cold
+            value: true
+          - value: false
+      - id: 4
+        name: in_heat
+        type: string
+        hidden: true
+        mapping:
+          - dps_val: hot
+            value: true
+          - value: false
+      - id: 4
+        name: in_dry
+        type: string
+        hidden: true
+        mapping:
+          - dps_val: wet
+            value: true
+          - value: false
+      - id: 4
+        name: in_fan
+        type: string
+        hidden: true
+        mapping:
+          - dps_val: wind
+            value: true
+          - value: false
+  # "Set timer to OFF when the unit is ON. Set timer to ON when the
+  # unit is powered OFF." "Timer ranges from 1-24h."
+  - entity: select
+    translation_key: timer
+    category: config
+    dps:
+      - id: 20
+        name: option
+        type: string
+        optional: true
+        mapping:
+          - dps_val: cancel
+            value: cancel
+          - dps_val: 1h
+            value: 1h
+          - dps_val: 2h
+            value: 2h
+          - dps_val: 3h
+            value: 3h
+          - dps_val: 4h
+            value: 4h
+          - dps_val: 5h
+            value: 5h
+          - dps_val: 6h
+            value: 6h
+          - dps_val: 7h
+            value: 7h
+          - dps_val: 8h
+            value: 8h
+          - dps_val: 9h
+            value: 9h
+          - dps_val: 10h
+            value: 10h
+          - dps_val: 11h
+            value: 11h
+          - dps_val: 12h
+            value: 12h
+          - dps_val: 13h
+            value: 13h
+          - dps_val: 14h
+            value: 14h
+          - dps_val: 15h
+            value: 15h
+          - dps_val: 16h
+            value: 16h
+          - dps_val: 17h
+            value: 17h
+          - dps_val: 18h
+            value: 18h
+          - dps_val: 19h
+            value: 19h
+          - dps_val: 20h
+            value: 20h
+          - dps_val: 21h
+            value: 21h
+          - dps_val: 22h
+            value: 22h
+          - dps_val: 23h
+            value: 23h
+          - dps_val: 24h
+            value: 24h
+  - entity: sensor
+    translation_key: time_remaining
+    class: duration
+    category: diagnostic
+    dps:
+      - id: 21
+        name: sensor
+        type: integer
+        optional: true
+        unit: min
+  # The manual lists no fault codes; meanings are from the model.
+  # Fault 1: bits 0-14 = fault codes 1-15, bits 15-29 reserved.
+  # Fault 2: bits 0-13 = fault codes 16-29, bits 14-29 reserved.
+  # Each sensor is masked to its defined bits (32767 = bits 0-14,
+  # 16383 = bits 0-13), so reserved bits don't raise a false alarm.
+  # The raw value is kept in fault_code.
+  - entity: binary_sensor
+    name: Fault 1
+    class: problem
+    category: diagnostic
+    dps:
+      - id: 109
+        name: sensor
+        type: bitfield
+        optional: true
+        mapping:
+          - dps_val: 32767
+            value: true
+          - value: false
+      - id: 109
+        name: fault_code
+        type: bitfield
+        optional: true
+  - entity: binary_sensor
+    name: Fault 2
+    class: problem
+    category: diagnostic
+    dps:
+      - id: 110
+        name: sensor
+        type: bitfield
+        optional: true
+        mapping:
+          - dps_val: 16383
+            value: true
+          - value: false
+      - id: 110
+        name: fault_code
+        type: bitfield
+        optional: true

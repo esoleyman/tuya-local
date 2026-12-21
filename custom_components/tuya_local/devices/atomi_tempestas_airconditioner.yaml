@@ -1,6 +1,5 @@
 name: Air conditioner
 # Atomi Tempestas smart mini split (heat + cool)
-# Manual: https://cdn.shopify.com/s/files/1/0910/3858/1014/files/AT2239-AT2240-Smart-AC-Heater-12BTU-Operation-User-Guide.pdf
 products:
   - id: alftrlfwpxo2uu1s
     manufacturer: Atomi

@@ -233,8 +233,8 @@ entities:
         name: switch
         type: boolean
         optional: true
-  # Not modelled: child lock (p.6 "Turbo+Sleep = Child lock") only locks
-  # the IR remote and has no dp; the WiFi button has no dp either.
+  # Child lock ("Turbo+Sleep = Child lock") only locks the IR remote and
+  # has no dp; the WiFi button has no dp either.
   #
   # App: Clean is only on when the unit is off. Not enforced here: the
   # README reserves `available` for permanently missing features.

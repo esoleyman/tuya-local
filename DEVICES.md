@@ -116,6 +116,7 @@
 - Airton air conditioner
 - Airwoods fresh air heat pump
 - Arlec PA1123BKHA portable air conditioner
+- Atomi Tempestas ductless mini-split air conditioner and heat pump
 - Ballu Aura air conditioner
 - Be Cool BC14KL2101F
 - Beltax BAC-1009 air conditioner

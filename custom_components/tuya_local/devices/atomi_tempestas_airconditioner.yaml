@@ -17,7 +17,7 @@ entities:
           - dps_val: true
             constraint: mode
             conditions:
-              # Order follows the Mode button: "AUTO -> COOL-> DRY-> HEAT-> FAN"
+              # Order follows the Mode button: "AUTO -> COOL -> DRY -> HEAT -> FAN"
               #
               # App: Auto has three choices (heat, fan, cool), which are the
               # auto_hot / auto_wind / auto_cold.
